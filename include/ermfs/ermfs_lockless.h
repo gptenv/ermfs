@@ -7,6 +7,7 @@
 extern "C" {
 #endif
 
+/* Select the implementation only when all filesystem operations are quiescent. */
 void ermfs_set_lockless_mode(bool enable);
 bool ermfs_is_lockless(void);
 
