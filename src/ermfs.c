@@ -63,17 +63,18 @@ static int ensure_decompressed(erm_file *file) {
         return -1; /* Decompression failed */
     }
     
-    /* Replace the compressed data with decompressed data */
-    erm_free(file->data, file->capacity);
-    file->data = erm_alloc(decompressed_size);
-    if (!file->data) {
+    /* Allocate the replacement before releasing the only valid copy. */
+    void *replacement = erm_alloc(decompressed_size);
+    if (!replacement) {
         free(decompressed_data);
         return -1;
     }
-    
-    memcpy(file->data, decompressed_data, decompressed_size);
+
+    memcpy(replacement, decompressed_data, decompressed_size);
     free(decompressed_data);
-    
+    erm_free(file->data, file->capacity);
+    file->data = replacement;
+
     file->size = decompressed_size;
     file->capacity = decompressed_size;
     file->compressed = 0;
@@ -150,23 +151,18 @@ void ermfs_close(erm_file *file) {
         return;
     }
     
-    /* Store original size for later decompression */
-    file->original_size = file->size;
-    
-    /* Replace uncompressed data with compressed data */
-    erm_free(file->data, file->capacity);
-    file->data = erm_alloc(compressed_size);
-    if (!file->data) {
-        /* Allocation failed, restore original data */
-        file->data = compressed_data; /* This is malloc'd, not erm_alloc'd! */
-        /* We'll handle this inconsistency by using a different strategy */
+    /* Preserve the original buffer and metadata if allocation fails. */
+    void *replacement = erm_alloc(compressed_size);
+    if (!replacement) {
         free(compressed_data);
         return;
     }
-    
-    memcpy(file->data, compressed_data, compressed_size);
+
+    memcpy(replacement, compressed_data, compressed_size);
     free(compressed_data);
-    
+    erm_free(file->data, file->capacity);
+    file->data = replacement;
+    file->original_size = file->size;
     file->size = compressed_size;
     file->capacity = compressed_size;
     file->compressed = 1;
