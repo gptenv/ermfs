@@ -16,3 +16,4 @@ test_ermfd
 test_phase2_complete
 debug_compressed
 test_ermfd_compressed
+.test-bin/
